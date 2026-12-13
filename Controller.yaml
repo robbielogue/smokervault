@@ -1,0 +1,243 @@
+esphome:
+  name: smoker-controller
+  friendly_name: Smoker Controller
+
+esp32:
+  board: esp32s3box
+  # If your ESPHome version uses generic esp32-s3-devkitc-1:
+  # variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "Smoker-Controller Fallback"
+    password: !secret ap_password
+
+captive_portal:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+web_server:
+  port: 80
+  version: 3
+  local: true
+
+# --- ADC1 Voltage Dividers (4.7k ohm to 3V3, 100K NTC to GND) ---
+sensor:
+  - platform: adc
+    id: pit_adc_v
+    pin: GPIO1
+    attenuation: 12db
+    update_interval: 2s
+    filters:
+      - median:
+          window_size: 5
+          send_every: 1
+
+  - platform: resistance
+    id: pit_resistance
+    sensor: pit_adc_v
+    configuration: DOWNSTREAM
+    resistor: 4.7kOhm
+    reference_voltage: 3.3V
+    update_interval: 2s
+
+  - platform: ntc
+    id: pit_temp_c
+    sensor: pit_resistance
+    calibration:
+      b_constant: 3950
+      reference_temperature: 25°C
+      reference_resistance: 100kOhm
+    update_interval: 5s
+    filters:
+      - sliding_window_moving_average:
+          window_size: 6
+          send_every: 1
+      - lambda: 'return x * (9.0 / 5.0) + 32.0;'
+    unit_of_measurement: "°F"
+    accuracy_decimals: 1
+
+  - platform: sensor_copy
+    id: pit_temp
+    source_id: pit_temp_c
+    name: "Pit Temperature"
+    unit_of_measurement: "°F"
+    accuracy_decimals: 1
+
+  - platform: adc
+    id: meat_adc_v
+    pin: GPIO2
+    attenuation: 12db
+    update_interval: 2s
+    filters:
+      - median:
+          window_size: 5
+          send_every: 1
+
+  - platform: resistance
+    id: meat_resistance
+    sensor: meat_adc_v
+    configuration: DOWNSTREAM
+    resistor: 4.7kOhm
+    reference_voltage: 3.3V
+    update_interval: 2s
+
+  - platform: ntc
+    id: meat_temp_c
+    sensor: meat_resistance
+    calibration:
+      b_constant: 3950
+      reference_temperature: 25°C
+      reference_resistance: 100kOhm
+    update_interval: 5s
+    filters:
+      - sliding_window_moving_average:
+          window_size: 6
+          send_every: 1
+      - lambda: 'return x * (9.0 / 5.0) + 32.0;'
+    unit_of_measurement: "°F"
+    accuracy_decimals: 1
+
+  - platform: sensor_copy
+    id: meat_temp
+    source_id: meat_temp_c
+    name: "Meat Temperature"
+    unit_of_measurement: "°F"
+    accuracy_decimals: 1
+
+  - platform: wifi_signal
+    name: "WiFi RSSI"
+    update_interval: 30s
+
+# --- 110V SSR Slow PWM Output ---
+output:
+  - platform: slow_pwm
+    id: ssr_slow_pwm
+    pin: GPIO4
+    period: 10s
+    restart_cycle_on_state_change: false
+
+# --- PID Climate Controller ---
+climate:
+  - platform: pid
+    id: smoker_pid
+    name: "Smoker PID"
+    sensor: pit_temp
+    default_target_temperature: 250°F
+    visual:
+      min_temperature: 120°F
+      max_temperature: 350°F
+      temperature_step: 1°F
+    heat_output: ssr_slow_pwm
+    control_parameters:
+      kp: 0.015
+      ki: 0.0005
+      kd: 0.25
+      output_averaging_samples: 2
+      derivative_averaging_samples: 4
+    deadband_parameters:
+      threshold_high: 1.0°F
+      threshold_low: -1.0°F
+      kp_multiplier: 0.5
+      ki_multiplier: 0.0
+      kd_multiplier: 1.0
+      deadband_output_averaging_samples: 1
+
+# --- TMC2209 Leadscrew Sliding Vent ---
+stepper:
+  - platform: a4988
+    id: vent_stepper
+    step_pin: GPIO5
+    dir_pin: GPIO6
+    max_speed: 800 steps/s
+    acceleration: 1200 steps/s^2
+    deceleration: 1200 steps/s^2
+
+# Active-LOW EN on GPIO7: ON = energized, OFF = unpowered (leadscrew holds position mechanically)
+switch:
+  - platform: gpio
+    id: tmc_enable
+    name: "Vent Motor Enable"
+    pin:
+      number: GPIO7
+      inverted: true
+    restore_mode: RESTORE_DEFAULT_OFF
+
+# Optional Vent Home Switch on GPIO15 (active low to GND)
+binary_sensor:
+  - platform: gpio
+    id: vent_home_switch
+    name: "Vent Home Switch"
+    pin:
+      number: GPIO15
+      mode:
+        input: true
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on: 20ms
+      - delayed_off: 20ms
+
+# Vent Position & Homing (200 steps/mm = T8x8 @ 1/8 microstep; adjust once screw is chosen)
+number:
+  - platform: template
+    name: "Vent Position Steps"
+    id: vent_position_steps
+    optimistic: true
+    min_value: 0
+    max_value: 2000
+    step: 25
+    unit_of_measurement: "steps"
+    set_action:
+      then:
+        - switch.turn_on: tmc_enable
+        - delay: 20ms
+        - stepper.set_target:
+            id: vent_stepper
+            target: !lambda 'return (int32_t)x;'
+        - wait_until:
+            condition:
+              lambda: 'return id(vent_stepper)->current_position == id(vent_stepper)->target_position;'
+            timeout: 20s
+        - delay: 50ms
+        - switch.turn_off: tmc_enable
+
+button:
+  - platform: template
+    name: "Home Vent to Zero"
+    on_press:
+      then:
+        - switch.turn_on: tmc_enable
+        - delay: 20ms
+        - stepper.set_target:
+            id: vent_stepper
+            target: -2500
+        - wait_until:
+            condition:
+              binary_sensor.is_on: vent_home_switch
+            timeout: 15s
+        - stepper.report_position:
+            id: vent_stepper
+            position: 0
+        - stepper.set_target:
+            id: vent_stepper
+            target: 0
+        - number.set:
+            id: vent_position_steps
+            value: 0
+        - delay: 50ms
+        - switch.turn_off: tmc_enable
+
+  - platform: restart
+    name: "Restart Controller"
