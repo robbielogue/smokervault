@@ -3,487 +3,143 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Smoker PID" />
-  <title>Smoker PID Touch Dashboard</title>
+  <title>Smoker PID</title>
   <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-2: #273549;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #d97706;
-      --accent-bright: #f59e0b;
-      --accent-soft: rgba(217, 119, 6, 0.18);
-      --ok: #22c55e;
-      --warn: #eab308;
-      --border: #334155;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0;
-      padding: 14px;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      user-select: none;
-    }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .title { font-size: 1.2rem; font-weight: 800; }
-    .subtitle { font-size: 0.78rem; color: var(--muted); }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      background: var(--card);
-      border: 1px solid var(--border);
-      white-space: nowrap;
-    }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
-    .dot.online { background: var(--ok); }
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-bottom: 12px;
+      margin: 0; padding: 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a; color: #f8fafc;
     }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 12px;
+      background: #1e293b; border: 1px solid #334155;
+      border-radius: 14px; padding: 14px; margin-bottom: 12px;
     }
-    .label {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-      font-weight: 700;
-      margin-bottom: 4px;
+    .temps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .label { font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
+    .big { font-size: 2.2rem; font-weight: 800; margin-top: 4px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    button, input[type="text"] {
+      width: 100%; border-radius: 12px; border: 1px solid #475569;
+      background: #273549; color: #f8fafc; font-size: 1rem; font-weight: 700;
     }
-    .temp-big {
-      font-size: 2.4rem;
-      font-weight: 800;
-      line-height: 1.05;
-      font-variant-numeric: tabular-nums;
+    button { min-height: 52px; padding: 12px; cursor: pointer; }
+    button.heat { background: #d97706; color: #0f172a; border-color: #f59e0b; }
+    input[type="range"] { width: 100%; height: 48px; accent-color: #f59e0b; margin: 8px 0; }
+    input[type="text"] { padding: 10px 12px; font-weight: 500; margin-bottom: 8px; }
+    #log {
+      font-family: ui-monospace, monospace; font-size: 0.8rem;
+      background: #020617; border: 1px solid #334155; border-radius: 10px;
+      padding: 10px; max-height: 120px; overflow-y: auto; white-space: pre-line;
     }
-    .unit { font-size: 1.05rem; color: var(--muted); font-weight: 600; }
-    .sub { margin-top: 6px; font-size: 0.84rem; color: var(--muted); }
-    .setpoint-row {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 8px;
-      align-items: center;
-      margin-top: 8px;
-    }
-    .setpoint-val {
-      text-align: center;
-      font-size: 1.45rem;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-    }
-    .btn {
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 10px;
-      font-size: 0.98rem;
-      font-weight: 700;
-      min-height: 50px;
-      cursor: pointer;
-    }
-    .btn:active { transform: scale(0.98); background: #334155; }
-    .btn-accent {
-      background: var(--accent);
-      border-color: var(--accent-bright);
-      color: #0f172a;
-    }
-    .btn-sm {
-      min-height: 38px;
-      padding: 8px 12px;
-      font-size: 0.82rem;
-    }
-    .row-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .row-4 {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .mode-btn.active {
-      background: var(--accent-soft);
-      border-color: var(--accent-bright);
-      color: var(--accent-bright);
-    }
-    input[type="range"] {
-      width: 100%;
-      height: 34px;
-      accent-color: var(--accent-bright);
-      margin-top: 6px;
-    }
-    input[type="text"] {
-      width: 100%;
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 0.92rem;
-      margin-bottom: 8px;
-    }
-    .log-box {
-      max-height: 150px;
-      overflow-y: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78rem;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      margin-top: 8px;
-    }
-    .log-entry { padding: 3px 0; border-bottom: 1px solid rgba(148,163,184,0.12); }
-    .log-entry:last-child { border-bottom: none; }
-    .hidden-input { display: none; }
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <div>
-      <div class="title">Smoker PID Touch</div>
-      <div class="subtitle">ESP32-S3 Local Wi-Fi Panel</div>
-    </div>
-    <div class="pill">
-      <span id="connDot" class="dot online"></span>
-      <span id="connText">Bench Sim</span>
-    </div>
+  <div class="card temps">
+    <div><div class="label">Pit Temp</div><div class="big"><span id="pit">--</span>°F</div></div>
+    <div><div class="label">Meat Temp</div><div class="big"><span id="meat">--</span>°F</div></div>
   </div>
 
-  <div class="grid-2">
-    <div class="card">
-      <div class="label">Pit Temp</div>
-      <div class="temp-big"><span id="pitTemp">250.0</span><span class="unit">°F</span></div>
-      <div class="sub">Target: <strong id="targetSub">250</strong>°F · <span id="hvacAction">HEATING</span></div>
-    </div>
-    <div class="card">
-      <div class="label">Meat Probe</div>
-      <div class="temp-big"><span id="meatTemp">135.0</span><span class="unit">°F</span></div>
-      <div class="sub">Home Switch: <strong id="homeState">OPEN</strong></div>
+  <div class="card">
+    <div class="label">Target: <span id="targetLabel">250</span>°F · Mode: <span id="modeLabel">OFF</span></div>
+    <input id="targetSlider" type="range" min="70" max="350" step="1" value="250"
+           oninput="document.getElementById('targetLabel').textContent = this.value"
+           onchange="setTarget(Number(this.value))" />
+    <div class="row-2">
+      <button class="heat" onclick="setMode('HEAT')">HEAT</button>
+      <button onclick="setMode('OFF')">OFF</button>
     </div>
   </div>
 
   <div class="card">
-    <div class="label">Target Pit Setpoint</div>
-    <div class="setpoint-row">
-      <button class="btn" onclick="stepTarget(-5)">−5°</button>
-      <button class="btn" onclick="stepTarget(-1)">−1°</button>
-      <div class="setpoint-val"><span id="targetVal">250</span>°F</div>
-      <button class="btn" onclick="stepTarget(1)">+1°</button>
-      <button class="btn" onclick="stepTarget(5)">+5°</button>
-    </div>
-    <div class="row-3">
-      <button id="modeHeat" class="btn mode-btn active" onclick="setMode('HEAT')">HEAT</button>
-      <button id="modeOff" class="btn mode-btn" onclick="setMode('OFF')">OFF</button>
-      <button id="simBtn" class="btn btn-sm mode-btn active" onclick="toggleSim()">Sim: ON</button>
+    <div class="label">Stepper Vent</div>
+    <div class="row-2">
+      <button onclick="pressBtn('jog_forward__1_turn___8mm_', 'Jog +1 Turn')">Jog +1 Turn</button>
+      <button onclick="pressBtn('jog_reverse__1_turn___8mm_', 'Jog -1 Turn')">Jog -1 Turn</button>
+      <button onclick="pressBtn('open_fast__5_turns____1_5in_', 'Open 5 Turns')">Open 5 Turns</button>
+      <button onclick="pressBtn('close_fast__5_turns____1_5in_', 'Close 5 Turns')">Close 5 Turns</button>
     </div>
   </div>
 
   <div class="card">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <div class="label" style="margin:0;">TMC2209 Vent Position</div>
-      <button class="btn btn-sm" onclick="homeVent()">Home Zero</button>
+    <input id="host" type="text" value="http://smoker-controller.local" />
+    <div class="row-2">
+      <button onclick="connectStream()">Connect Live</button>
+      <button onclick="toggleHold()">Toggle Hold</button>
     </div>
-    <div style="font-size:1.45rem; font-weight:800; font-variant-numeric:tabular-nums; margin-top:4px;">
-      <span id="ventSteps">500</span> <span class="unit">steps</span>
-    </div>
-    <input id="ventSlider" type="range" min="0" max="2000" step="25" value="500"
-           oninput="previewVent(Number(this.value))"
-           onchange="commitVent(Number(this.value))" />
-    <div class="row-4">
-      <button class="btn btn-sm" onclick="commitVent(0)">0%</button>
-      <button class="btn btn-sm" onclick="commitVent(500)">25%</button>
-      <button class="btn btn-sm" onclick="commitVent(1000)">50%</button>
-      <button class="btn btn-sm" onclick="commitVent(2000)">100%</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="label">Controller Connection & Backup</div>
-    <input id="hostInput" type="text" value="http://smoker-controller.local" placeholder="http://smoker-controller.local" />
-    <div class="row-3">
-      <button class="btn btn-sm btn-accent" onclick="connectLive()">Connect Live</button>
-      <button class="btn btn-sm" onclick="exportJson()">Export JSON</button>
-      <button class="btn btn-sm" onclick="document.getElementById('importFile').click()">Import JSON</button>
-    </div>
-    <input id="importFile" class="hidden-input" type="file" accept=".json" onchange="importJson(event)" />
-
-    <div class="log-box" id="logBox"></div>
+    <div id="log" style="margin-top:10px;">Ready.</div>
   </div>
 
   <script>
-    const STORAGE_KEY = "smoker_dash_v1";
     let es = null;
-    let simInterval = null;
+    let holdOn = false;
 
-    const defaultState = {
-      host: "http://smoker-controller.local",
-      simEnabled: true,
-      pit: 245.0,
-      meat: 135.0,
-      target: 250,
-      mode: "HEAT",
-      action: "HEATING",
-      vent: 500,
-      home: "CLEAR",
-      logs: []
-    };
+    function log(msg) {
+      const el = document.getElementById("log");
+      const t = new Date().toLocaleTimeString([], { hour12: false });
+      el.textContent = `[${t}] ${msg}\n` + el.textContent;
+    }
 
-    let state = loadState();
+    function baseUrl() {
+      return document.getElementById("host").value.trim().replace(/\/+$/, "");
+    }
 
-    function loadState() {
+    async function postCmd(path, label) {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { ...defaultState };
-        return { ...defaultState, ...JSON.parse(raw) };
-      } catch (_) {
-        return { ...defaultState };
+        const res = await fetch(baseUrl() + path, { method: "POST" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        log("OK: " + label);
+      } catch (e) {
+        log("ERR (" + label + "): " + e.message);
       }
     }
 
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (_) {}
-    }
-
-    function addLog(msg) {
-      const stamp = new Date().toLocaleTimeString([], { hour12: false });
-      state.logs.unshift(`[${stamp}] ${msg}`);
-      state.logs = state.logs.slice(0, 60);
-      saveState();
-      renderLogs();
-    }
-
-    function renderLogs() {
-      const box = document.getElementById("logBox");
-      box.innerHTML = state.logs.length
-        ? state.logs.map(line => `<div class="log-entry">${escapeHtml(line)}</div>`).join("")
-        : `<div class="log-entry">No events logged yet.</div>`;
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-    }
-
-    function render() {
-      document.getElementById("pitTemp").textContent = Number(state.pit).toFixed(1);
-      document.getElementById("meatTemp").textContent = Number(state.meat).toFixed(1);
-      document.getElementById("targetVal").textContent = state.target;
-      document.getElementById("targetSub").textContent = state.target;
-      document.getElementById("hvacAction").textContent = state.action;
-      document.getElementById("ventSteps").textContent = state.vent;
-      document.getElementById("ventSlider").value = state.vent;
-      document.getElementById("homeState").textContent = state.home;
-      document.getElementById("hostInput").value = state.host;
-
-      document.getElementById("modeHeat").classList.toggle("active", state.mode === "HEAT");
-      document.getElementById("modeOff").classList.toggle("active", state.mode === "OFF");
-
-      const simBtn = document.getElementById("simBtn");
-      simBtn.textContent = `Sim: ${state.simEnabled ? "ON" : "OFF"}`;
-      simBtn.classList.toggle("active", state.simEnabled);
-
-      renderLogs();
-    }
-
-    function setStatus(online, label) {
-      document.getElementById("connDot").classList.toggle("online", online);
-      document.getElementById("connText").textContent = label;
-    }
-
-    async function sendCommand(path, description) {
-      saveState();
-      if (state.simEnabled) {
-        addLog(`[SIM] ${description}`);
-        return;
-      }
-      const cleanHost = state.host.trim().replace(/\/+$/, "");
-      try {
-        const res = await fetch(`${cleanHost}${path}`, { method: "POST" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        addLog(`OK: ${description}`);
-      } catch (err) {
-        setStatus(false, "Offline");
-        addLog(`ERR (${description}): ${err.message}`);
-      }
-    }
-
-    function stepTarget(delta) {
-      state.target = Math.max(120, Math.min(350, Number(state.target) + delta));
-      render();
-      sendCommand(
-        `/climate/Smoker%20PID/set?target_temperature=${encodeURIComponent(state.target)}`,
-        `Target -> ${state.target}°F`
-      );
+    function setTarget(f) {
+      const c = ((f - 32) * 5 / 9).toFixed(1);
+      postCmd(`/climate/smoker_pid/set?target_temperature=${c}`, `Target ${f}°F`);
     }
 
     function setMode(mode) {
-      state.mode = mode;
-      render();
-      sendCommand(`/climate/Smoker%20PID/set?mode=${encodeURIComponent(mode)}`, `Mode -> ${mode}`);
+      document.getElementById("modeLabel").textContent = mode;
+      postCmd(`/climate/smoker_pid/set?mode=${mode}`, `Mode ${mode}`);
     }
 
-    function previewVent(steps) {
-      document.getElementById("ventSteps").textContent = steps;
+    function pressBtn(slug, label) {
+      postCmd(`/button/${slug}/press`, label);
     }
 
-    function commitVent(steps) {
-      state.vent = Math.max(0, Math.min(2000, Number(steps)));
-      render();
-      sendCommand(
-        `/number/Vent%20Position%20Steps/set?value=${encodeURIComponent(state.vent)}`,
-        `Vent -> ${state.vent} steps`
-      );
+    function toggleHold() {
+      holdOn = !holdOn;
+      postCmd(`/switch/stepper_enable/${holdOn ? "turn_on" : "turn_off"}`, `Hold ${holdOn ? "ON" : "OFF"}`);
     }
 
-    function homeVent() {
-      state.vent = 0;
-      state.home = "HOMED";
-      render();
-      sendCommand(`/button/Home%20Vent%20to%20Zero/press`, "Home Vent to Zero");
-    }
-
-    function connectLive() {
-      state.host = document.getElementById("hostInput").value.trim();
-      state.simEnabled = false;
-      stopSim();
-      saveState();
-      render();
-
-      if (es) { es.close(); es = null; }
-      const cleanHost = state.host.replace(/\/+$/, "");
-      setStatus(false, "Connecting");
-      addLog(`Connecting SSE to ${cleanHost}/events`);
-
-      es = new EventSource(`${cleanHost}/events`);
-      es.onopen = () => {
-        setStatus(true, "Live");
-        addLog("Connected to ESP32-S3 event stream");
-      };
-      es.onerror = () => {
-        setStatus(false, "Retry");
-      };
+    function connectStream() {
+      if (es) es.close();
+      const url = baseUrl() + "/events";
+      log("Connecting to " + url);
+      es = new EventSource(url);
+      es.onopen = () => log("Live stream connected");
+      es.onerror = () => log("Stream retry/error (check CORS or IP)");
       es.addEventListener("state", (ev) => {
         try {
           const d = JSON.parse(ev.data);
-          if (d.id === "sensor/Pit Temperature" && typeof d.value === "number") state.pit = d.value;
-          if (d.id === "sensor/Meat Temperature" && typeof d.value === "number") state.meat = d.value;
-          if (d.id === "number/Vent Position Steps" && typeof d.value === "number") state.vent = d.value;
-          if (d.id === "binary_sensor/Vent Home Switch") state.home = d.state || state.home;
-          if (d.id === "climate/Smoker PID") {
-            if (typeof d.target_temperature === "number") state.target = d.target_temperature;
-            if (d.mode) state.mode = d.mode;
-            if (d.action) state.action = d.action;
+          const id = String(d.id || "");
+          if (id.includes("pit_temperature") && typeof d.value === "number") {
+            document.getElementById("pit").textContent = d.value.toFixed(1);
           }
-          saveState();
-          render();
+          if (id.includes("meat_temperature") && typeof d.value === "number") {
+            document.getElementById("meat").textContent = d.value.toFixed(1);
+          }
+          if (id.includes("smoker_pid")) {
+            if (d.mode) document.getElementById("modeLabel").textContent = d.mode;
+            if (typeof d.target_temperature === "number") {
+              const f = Math.round(d.target_temperature * 9 / 5 + 32);
+              document.getElementById("targetSlider").value = f;
+              document.getElementById("targetLabel").textContent = f;
+            }
+          }
         } catch (_) {}
       });
-    }
-
-    function startSim() {
-      stopSim();
-      setStatus(true, "Bench Sim");
-      simInterval = setInterval(() => {
-        if (!state.simEnabled) return;
-        if (state.mode === "HEAT") {
-          const err = state.target - state.pit;
-          state.pit += err * 0.08 + (Math.random() - 0.5) * 0.35;
-          state.meat = Math.min(205, state.meat + 0.08);
-          state.action = err > 0.5 ? "HEATING" : "HOLDING";
-        } else {
-          state.pit = Math.max(70, state.pit - 0.45);
-          state.action = "OFF";
-        }
-        saveState();
-        render();
-      }, 1500);
-    }
-
-    function stopSim() {
-      if (simInterval) {
-        clearInterval(simInterval);
-        simInterval = null;
-      }
-    }
-
-    function toggleSim() {
-      state.simEnabled = !state.simEnabled;
-      saveState();
-      if (state.simEnabled) {
-        if (es) { es.close(); es = null; }
-        addLog("Bench simulation enabled");
-        startSim();
-      } else {
-        connectLive();
-      }
-      render();
-    }
-
-    function exportJson() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `smoker-pid-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      addLog("Exported JSON backup");
-    }
-
-    function importJson(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          state = { ...defaultState, ...parsed };
-          saveState();
-          render();
-          addLog(`Imported backup from ${file.name}`);
-        } catch (err) {
-          addLog(`Import failed: ${err.message}`);
-        }
-      };
-      reader.readAsText(file);
-      event.target.value = "";
-    }
-
-    render();
-    if (state.simEnabled) {
-      startSim();
-    } else {
-      connectLive();
     }
   </script>
 </body>
